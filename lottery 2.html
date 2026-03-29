@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MEOW Casino</title>
+    <style>
+        :root {
+            --gold: #d4af37;
+            --gold-glow: #f9e29c;
+            --royal-purple: #1a0026;
+            --deep-plum: #3d1052;
+            --glass: rgba(255, 255, 255, 0.08);
+            --win: #2ecc71;
+            --loss: #ff4757;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            text-align: center;
+            background: radial-gradient(circle, var(--deep-plum) 0%, var(--royal-purple) 100%);
+            color: white;
+            margin: 0; padding: 10px; min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* OVERLAYS */
+        #intro-overlay, #bankroll-overlay, #bet-prompt-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--royal-purple); z-index: 1000;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            transition: opacity 0.8s ease-out, transform 0.8s ease-in-out;
+        }
+
+        #bankroll-overlay { background: radial-gradient(circle, var(--deep-plum) 0%, #000 100%); z-index: 999; }
+        #bet-prompt-overlay { background: rgba(0,0,0,0.9); z-index: 2000; display: none; }
+
+        .prompt-box {
+            background: var(--royal-purple);
+            padding: 30px; border-radius: 20px;
+            border: 2px solid var(--gold);
+            box-shadow: 0 0 30px var(--gold);
+            text-align: center;
+        }
+
+        .welcome-text {
+            font-size: 2.5rem; color: var(--gold); font-weight: 800;
+            letter-spacing: 5px; opacity: 0; transform: translateY(20px);
+            animation: fadeInUp 1.5s forwards 0.5s;
+        }
+
+        .start-btn, .confirm-btn {
+            margin-top: 30px; padding: 15px 40px; background: var(--gold);
+            color: var(--royal-purple); border: none; border-radius: 50px;
+            font-weight: bold; cursor: pointer; opacity: 0;
+            animation: fadeIn 1s forwards 1.8s; transition: transform 0.2s;
+            text-transform: uppercase; letter-spacing: 1px;
+        }
+
+        .bankroll-input {
+            background: rgba(255,255,255,0.05);
+            border: 2px solid var(--gold);
+            border-radius: 12px;
+            color: var(--gold-glow);
+            font-size: 2rem;
+            padding: 15px;
+            text-align: center;
+            width: 250px;
+            margin: 20px 0;
+            outline: none;
+            box-shadow: 0 0 15px rgba(212, 175, 55, 0.2);
+        }
+
+        .start-btn:hover, .confirm-btn:hover { transform: scale(1.1); box-shadow: 0 0 20px var(--gold); }
+        
+        @keyframes fadeInUp { to { opacity: 1; transform: translateY(0); } }
+        @keyframes fadeIn { to { opacity: 1; } }
+
+        /* UI COMPONENTS */
+        #high-roller-box {
+            background: linear-gradient(45deg, #000, #222);
+            border: 2px solid var(--gold);
+            padding: 10px; border-radius: 8px; margin-top: 10px;
+            box-shadow: 0 0 15px var(--gold);
+            display: none; animation: pulse 2s infinite;
+        }
+        @keyframes pulse { 0% { opacity: 0.8; } 50% { opacity: 1; } 100% { opacity: 0.8; } }
+
+        .container {
+            max-width: 500px;
+            margin: 20px auto;
+            background: var(--glass);
+            backdrop-filter: blur(15px);
+            padding: 25px;
+            border-radius: 24px;
+            border: 1px solid rgba(212, 175, 55, 0.2);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+        }
+
+        .mode-selector {
+            display: flex;
+            background: rgba(0,0,0,0.4);
+            padding: 5px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            gap: 5px;
+            overflow-x: auto;
+        }
+
+        .mode-btn {
+            flex: 1; padding: 10px; border: none; background: transparent;
+            color: #aaa; cursor: pointer; border-radius: 8px; font-weight: bold;
+            white-space: nowrap; transition: 0.3s; font-size: 0.75rem;
+        }
+
+        .mode-btn.active { background: var(--gold); color: var(--royal-purple); }
+
+        .stats-bar {
+            background: rgba(0,0,0,0.3);
+            padding: 12px; border-radius: 12px; margin-bottom: 20px;
+            border-left: 4px solid var(--gold);
+            display: flex; justify-content: space-between; align-items: center;
+        }
+
+        .game-area { padding: 15px 0; min-height: 220px; }
+
+        /* BETTING UI */
+        .bet-options {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 10px;
+            margin-bottom: 15px;
+        }
+        .bet-sub-btn {
+            padding: 8px 12px;
+            background: rgba(212, 175, 55, 0.1);
+            border: 1px solid var(--gold);
+            color: var(--gold-glow);
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+        .bet-sub-btn:hover { background: var(--gold); color: var(--royal-purple); }
+
+        #numbers { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 10px; }
+        .numberBtn { aspect-ratio: 1; border: 1px solid rgba(212,175,55,0.3); background: rgba(255,255,255,0.05); color: white; border-radius: 8px; cursor: pointer; transition: 0.15s; }
+        .numberBtn.selected { background: var(--gold); color: var(--royal-purple); box-shadow: 0 0 10px var(--gold); }
+        .numberBtn.drawn { background: #e74c3c !important; color: white !important; box-shadow: 0 0 10px #e74c3c; transform: scale(1.05); }
+        .numberBtn.match { background: var(--win) !important; color: white !important; box-shadow: 0 0 15px var(--win); transform: scale(1.15); }
+
+        .big-icon { font-size: 3rem; margin-bottom: 10px; min-height: 60px; display: flex; justify-content: center; align-items: center; gap: 10px; }
+        .choice-row { display: flex; justify-content: center; gap: 10px; margin: 15px 0; flex-wrap: wrap; }
+        .choice-btn { padding: 10px 20px; background: rgba(255,255,255,0.1); border: 1px solid var(--glass); color: white; border-radius: 8px; cursor: pointer; }
+        .choice-btn.selected { border-color: var(--gold); background: rgba(212, 175, 55, 0.2); }
+
+        .bet-input { width: 80%; accent-color: var(--gold); margin: 10px 0; }
+        .btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        button.primary { grid-column: span 2; padding: 15px; border: none; background: linear-gradient(135deg, #d4af37 0%, #f9e29c 100%); color: #2c003e; font-weight: 800; border-radius: 12px; cursor: pointer; text-transform: uppercase; }
+        button.secondary { padding: 10px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; border-radius: 10px; cursor: pointer; }
+
+        #result { margin-top: 20px; padding: 15px; background: rgba(0,0,0,0.2); border-radius: 12px; border: 1px dashed var(--gold); min-height: 60px; }
+        .hidden { display: none; }
+
+        /* ANIMATIONS */
+        @keyframes fastSpin { 0% { transform: translateY(-10px); filter: blur(4px); } 100% { transform: translateY(0); } }
+        .rolling { animation: fastSpin 0.05s infinite alternate; }
+        @keyframes fastShake { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(10deg); } }
+        .shaking { animation: fastShake 0.1s infinite; }
+        
+        .race-track { background: rgba(0,0,0,0.4); border-radius: 10px; padding: 10px; margin-top: 10px; overflow: hidden; }
+        .horse-lane { display: flex; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding: 5px 0; height: 30px; position: relative; }
+        .animated-horse { position: absolute; left: 0; transition: left 0.15s linear; font-size: 1.2rem; }
+
+        #multiplier-display { font-size: 4rem; font-weight: 900; color: var(--gold-glow); text-shadow: 0 0 20px var(--gold); }
+        .spark { font-size: 2rem; transition: transform 0.1s; }
+    </style>
+</head>
+<body>
+
+<div id="intro-overlay">
+    <div class="welcome-text">WELCOME TO MEOW CASINO</div>
+    <button class="start-btn" onclick="goToBankroll()">ENTER CASINO</button>
+</div>
+
+<div id="bankroll-overlay" class="hidden" style="display: none; opacity: 0;">
+    <h2 style="color: var(--gold); letter-spacing: 2px;">INITIAL BUY-IN</h2>
+    <p style="opacity: 0.7;">How much money are you bringing to the table?</p>
+    <input type="number" id="bankroll-amount" class="bankroll-input" value="10000" min="1">
+    <button class="confirm-btn" style="opacity: 1; animation: none;" onclick="finalizeStart()">CONFIRM & PLAY</button>
+</div>
+
+<div id="bet-prompt-overlay">
+    <div class="prompt-box">
+        <h3 style="color: var(--gold); margin-top: 0; letter-spacing: 2px;">ENTER WAGER</h3>
+        <input type="number" id="custom-bet-input" class="bankroll-input" style="width: 200px; font-size: 1.5rem;">
+        <div style="margin-top: 20px;">
+            <button class="confirm-btn" style="opacity:1; animation:none; padding: 10px 30px;" onclick="confirmCustomBet()">BET</button>
+            <button class="secondary" style="margin-left:10px;" onclick="closeBetPrompt()">CANCEL</button>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+    <h2 style="color: var(--gold); margin: 0 0 15px 0; letter-spacing: 2px;">MEOW CASINO</h2>
+    <div class="mode-selector">
+        <button id="tab-royal5" class="mode-btn active" onclick="setMode('royal5')">Royal 5</button>
+        <button id="tab-express3" class="mode-btn" onclick="setMode('express3')">Express 3</button>
+        <button id="tab-dice" class="mode-btn" onclick="setMode('dice')">Dice</button>
+        <button id="tab-coin" class="mode-btn" onclick="setMode('coin')">Coin</button>
+        <button id="tab-rps" class="mode-btn" onclick="setMode('rps')">RPS</button>
+        <button id="tab-slots" class="mode-btn" onclick="setMode('slots')">Slots</button>
+        <button id="tab-race" class="mode-btn" onclick="setMode('race')">Race</button>
+        <button id="tab-escape" class="mode-btn" onclick="setMode('escape')">Escape</button>
+    </div>
+    <div class="stats-bar">
+        <span>Bank: <strong id="money" style="color: var(--gold-glow);">$0</strong></span>
+        <span id="costLabel" style="font-size: 0.9em; opacity: 0.8;"></span>
+    </div>
+
+    <div id="high-roller-box">
+        <span style="color: var(--gold); font-weight: bold; letter-spacing: 2px;">🔥 HIGH ROLLER BET DETECTED 🔥</span>
+    </div>
+
+    <div id="game-container" class="game-area"></div>
+    <div class="btn-group">
+        <button class="secondary" onclick="handleSecondary()">Auto / Clear</button>
+        <button class="secondary" onclick="toggleHelp()">Prizes</button>
+        <button class="primary" id="mainActionBtn" onclick="handleMainAction()">Place Bet</button>
+    </div>
+    <div id="result">Welcome to the VIP Lounge</div>
+    <div id="helpText" class="hidden" style="font-size: 0.8em; margin-top:10px; color:#ccc;"></div>
+</div>
+
+<script>
+    let playerMoney = 0;
+    let currentMode = 'royal5';
+    let selectedNumbers = [];
+    let genericSelection = null; 
+    let currentWager = 10;
+    let isBusy = false;
+    let escapeInterval;
+    let currentMult = 0.0;
+
+    function goToBankroll() {
+        const intro = document.getElementById('intro-overlay');
+        const bank = document.getElementById('bankroll-overlay');
+        intro.style.opacity = '0';
+        setTimeout(() => {
+            intro.style.display = 'none';
+            bank.style.display = 'flex';
+            setTimeout(() => { bank.style.opacity = '1'; }, 50);
+        }, 800);
+    }
+
+    function finalizeStart() {
+        const amt = document.getElementById('bankroll-amount').value;
+        playerMoney = parseFloat(amt);
+        if (isNaN(playerMoney) || playerMoney <= 0) playerMoney = 10000;
+        const bank = document.getElementById('bankroll-overlay');
+        bank.style.opacity = '0';
+        bank.style.transform = 'scale(1.1)';
+        setTimeout(() => {
+            bank.style.display = 'none';
+            updateStats();
+        }, 800);
+    }
+
+    const config = {
+        royal5: { name: "Royal 5", type: "lottery", cost: 5, pick: 5, max: 40, prizes: {1:10, 2:50, 3:300, 4:1000, 5:1000000} },
+        express3: { name: "Express 3", type: "lottery", cost: 3, pick: 3, max: 20, prizes: {1:20, 2:100, 3:500} },
+        dice: { name: "Dice", type: "choice" },
+        coin: { name: "Coinflip", type: "choice" },
+        rps: { name: "RPS", type: "choice" },
+        slots: { name: "Lucky Slots", type: "instant" },
+        race: { name: "Horse Race", type: "choice" },
+        escape: { name: "Electric Escape", type: "special" }
+    };
+
+    function setMode(mode) {
+        if (isBusy) return;
+        currentMode = mode;
+        selectedNumbers = [];
+        genericSelection = null;
+        document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.id === `tab-${mode}`));
+        renderUI();
+        updateStats();
+        document.getElementById('mainActionBtn').innerText = (mode === 'escape') ? "START ESCAPE" : "Place Bet";
+    }
+
+    // UPDATED BET LOGIC
+    function setMaxBet() {
+        if (isBusy) return;
+        currentWager = playerMoney; // Internally sets to total money
+        const slider = document.querySelector('.bet-input');
+        if (slider) slider.value = Math.min(currentWager, 500); // Visual slider stays capped
+        updateStats();
+        checkHighRoller();
+    }
+
+    function openBetPrompt() {
+        if (isBusy) return;
+        document.getElementById('bet-prompt-overlay').style.display = 'flex';
+        document.getElementById('custom-bet-input').focus();
+    }
+
+    function closeBetPrompt() {
+        document.getElementById('bet-prompt-overlay').style.display = 'none';
+    }
+
+    function confirmCustomBet() {
+        const val = parseFloat(document.getElementById('custom-bet-input').value);
+        if (!isNaN(val) && val > 0) {
+            if (val > playerMoney) {
+                alert("Insufficient funds!");
+            } else {
+                currentWager = val;
+                const slider = document.querySelector('.bet-input');
+                if (slider) slider.value = Math.min(currentWager, 500);
+                updateStats();
+                checkHighRoller();
+                closeBetPrompt();
+            }
+        }
+    }
+
+    function checkHighRoller() {
+        document.getElementById('high-roller-box').style.display = currentWager > 500 ? 'block' : 'none';
+    }
+
+    function getBetControls() {
+        return `
+            <input type="range" class="bet-input" min="1" max="500" value="${Math.min(currentWager, 500)}" oninput="setWager(this.value)">
+            <div class="bet-options">
+                <button class="bet-sub-btn" onclick="setMaxBet()">1. MAXIMUM</button>
+                <button class="bet-sub-btn" onclick="openBetPrompt()">2. AMOUNT</button>
+            </div>
+        `;
+    }
+
+    function renderUI() {
+        const area = document.getElementById('game-container');
+        const game = config[currentMode];
+        if (game.type === "lottery") {
+            area.innerHTML = `<p>Pick ${game.pick} numbers (1-${game.max})</p><div id="numbers"></div>`;
+            const grid = document.getElementById('numbers');
+            for(let i=1; i<=game.max; i++) {
+                let btn = document.createElement('button');
+                btn.innerText = i; btn.className = 'numberBtn'; btn.id = `btn-${i}`;
+                btn.onclick = () => {
+                    if (isBusy) return;
+                    if(selectedNumbers.includes(i)) {
+                        selectedNumbers = selectedNumbers.filter(n => n !== i);
+                        btn.classList.remove('selected');
+                    } else if(selectedNumbers.length < game.pick) {
+                        selectedNumbers.push(i);
+                        btn.classList.add('selected');
+                    }
+                };
+                grid.appendChild(btn);
+            }
+        } else if (currentMode === 'dice') {
+            area.innerHTML = `<div class="big-icon"><span id="d1">🎲</span> <span id="d2">🎲</span></div><div class="choice-row"><button class="choice-btn" onclick="makeChoice('over5', this)">Over 5</button><button class="choice-btn" onclick="makeChoice('under9', this)">Under 9</button><button class="choice-btn" onclick="makeChoice('exact7', this)">Exact 7</button></div>${getBetControls()}`;
+        } else if (currentMode === 'coin') {
+            area.innerHTML = `<div class="big-icon" id="coin-vis">🪙</div><div class="choice-row"><button class="choice-btn" onclick="makeChoice('H', this)">Heads</button><button class="choice-btn" onclick="makeChoice('T', this)">Tails</button></div>${getBetControls()}`;
+        } else if (currentMode === 'rps') {
+            area.innerHTML = `<div class="big-icon" id="rps-vis">❔</div><div class="choice-row"><button class="choice-btn" onclick="makeChoice('rock', this)">🪨</button><button class="choice-btn" onclick="makeChoice('paper', this)">📄</button><button class="choice-btn" onclick="makeChoice('scissors', this)">✂️</button></div>${getBetControls()}`;
+        } else if (currentMode === 'slots') {
+            area.innerHTML = `<div class="big-icon"><span id="sl1">🍒</span> | <span id="sl2">🍋</span> | <span id="sl3">🔔</span></div><p>Triple match for 10x! Double for 2x.</p>${getBetControls()}`;
+        } else if (currentMode === 'race') {
+            area.innerHTML = `<div class="race-track"><div class="horse-lane"><span id="H1-vis" class="animated-horse">🐎🟦</span></div><div class="horse-lane"><span id="H2-vis" class="animated-horse">🐎🟥</span></div><div class="horse-lane"><span id="H3-vis" class="animated-horse">🐎🟨</span></div><div class="horse-lane"><span id="H4-vis" class="animated-horse">🐎🟩</span></div></div><div class="choice-row"><button class="choice-btn" onclick="makeChoice('H1', this)">Blue</button><button class="choice-btn" onclick="makeChoice('H2', this)">Red</button><button class="choice-btn" onclick="makeChoice('H3', this)">Gold</button><button class="choice-btn" onclick="makeChoice('H4', this)">Green</button></div>${getBetControls()}`;
+        } else if (currentMode === 'escape') {
+            area.innerHTML = `<div class="big-icon"><span class="spark">⚡</span><span id="multiplier-display">0.00x</span><span class="spark">⚡</span></div><p>Cash out before the short circuit!</p>${getBetControls()}`;
+        }
+    }
+
+    function makeChoice(val, btn) { if (isBusy) return; genericSelection = val; document.querySelectorAll('.choice-btn').forEach(b => b.classList.remove('selected')); btn.classList.add('selected'); }
+    
+    function setWager(v) { 
+        currentWager = parseInt(v); 
+        updateStats(); 
+        checkHighRoller();
+    }
+
+    function updateStats() { 
+        document.getElementById('money').innerText = "$" + playerMoney; 
+        const cost = (config[currentMode].type === 'lottery') ? config[currentMode].cost : currentWager; 
+        document.getElementById('costLabel').innerText = "Bet: $" + cost; 
+    }
+
+    async function handleMainAction() {
+        const game = config[currentMode];
+        const cost = (game.type === 'lottery') ? game.cost : currentWager;
+        
+        if (currentMode === 'escape' && isBusy) {
+            cashOutEscape();
+            return;
+        }
+
+        if (isBusy) return;
+        if (playerMoney < cost) { document.getElementById('result').innerHTML = "<span style='color:red'>OUT OF MONEY!</span>"; return; }
+        
+        isBusy = true;
+        if (game.type === "lottery") {
+            if (selectedNumbers.length !== game.pick) { isBusy = false; return; }
+            playerMoney -= cost; updateStats();
+            document.querySelectorAll('.numberBtn').forEach(b => b.classList.remove('drawn', 'match'));
+            let draw = []; while(draw.length < game.pick) { let n = Math.floor(Math.random() * game.max) + 1; if(!draw.includes(n)) draw.push(n); }
+            for(let n of draw) { await new Promise(r => setTimeout(r, 180)); const btn = document.getElementById(`btn-${n}`); if(selectedNumbers.includes(n)) btn.classList.add('match'); else btn.classList.add('drawn'); }
+            let matches = selectedNumbers.filter(n => draw.includes(n)).length;
+            let win = game.prizes[matches] || 0; playerMoney += win;
+            document.getElementById('result').innerHTML = `Draw: ${draw.join(", ")} | Win: $${win}`;
+            isBusy = false;
+        } 
+        else if (currentMode === 'escape') {
+            playerMoney -= cost; updateStats();
+            currentMult = 0.0;
+            const display = document.getElementById('multiplier-display');
+            display.style.color = 'var(--gold-glow)';
+            display.innerText = "0.00x";
+            document.getElementById('mainActionBtn').innerText = "CASH OUT";
+            document.getElementById('result').innerText = "Starting engine...";
+            
+            let crashPoint = Math.random() * 6 + (Math.random() > 0.85 ? Math.random() * 10 : 0);
+            
+            escapeInterval = setInterval(() => {
+                if (currentMult >= crashPoint) {
+                    clearInterval(escapeInterval);
+                    display.style.color = 'var(--loss)';
+                    document.getElementById('result').innerHTML = `<span style="color:var(--loss)">SHORT CIRCUIT at ${currentMult.toFixed(2)}x!</span>`;
+                    document.getElementById('mainActionBtn').innerText = "START ESCAPE";
+                    isBusy = false;
+                    return;
+                }
+                currentMult += 0.04;
+                display.innerText = currentMult.toFixed(2) + "x";
+                document.getElementById('result').innerText = "Escaping...";
+            }, 60);
+        }
+        else if (currentMode === 'slots') {
+            playerMoney -= cost; updateStats();
+            const sl1 = document.getElementById('sl1'), sl2 = document.getElementById('sl2'), sl3 = document.getElementById('sl3');
+            sl1.classList.add('rolling'); sl2.classList.add('rolling'); sl3.classList.add('rolling');
+            await new Promise(r => setTimeout(r, 600));
+            const symbols = ['🍒', '🍋', '🔔', '💎', '7️⃣'];
+            const r1 = symbols[Math.floor(Math.random()*5)], r2 = symbols[Math.floor(Math.random()*5)], r3 = symbols[Math.floor(Math.random()*5)];
+            sl1.classList.remove('rolling'); sl1.innerText = r1; await new Promise(r => setTimeout(r, 150));
+            sl2.classList.remove('rolling'); sl2.innerText = r2; await new Promise(r => setTimeout(r, 150));
+            sl3.classList.remove('rolling'); sl3.innerText = r3;
+            if (r1 === r2 && r2 === r3) { playerMoney += cost * 10; document.getElementById('result').innerHTML = `<span style="color:var(--win)">JACKPOT! +$${cost*10}</span>`; }
+            else if (r1 === r2 || r2 === r3 || r1 === r3) { playerMoney += cost * 2; document.getElementById('result').innerHTML = `<span style="color:var(--win)">Double! +$${cost*2}</span>`; }
+            else { document.getElementById('result').innerHTML = `<span style="color:var(--loss)">No match.</span>`; }
+            isBusy = false;
+        }
+        else if (currentMode === 'race') {
+            if (!genericSelection) { isBusy = false; return; }
+            playerMoney -= cost; updateStats();
+            const horses = ['H1', 'H2', 'H3', 'H4']; let winner = null, pos = {H1:0, H2:0, H3:0, H4:0};
+            while(!winner) {
+                await new Promise(r => setTimeout(r, 120));
+                horses.forEach(h => { 
+                    pos[h] += Math.random() * 3.5; 
+                    document.getElementById(h+'-vis').style.left = Math.min(pos[h], 90) + '%'; 
+                    if(pos[h] >= 90 && !winner) winner = h; 
+                });
+            }
+            const names = {H1: 'Blue', H2: 'Red', H3: 'Gold', H4: 'Green'};
+            document.getElementById('result').innerHTML = winner === genericSelection ? `<span style="color:var(--win)">WIN! ${names[winner]} won! +$${cost*4}</span>` : `<span style="color:var(--loss)">Loss. ${names[winner]} won.</span>`;
+            if (winner === genericSelection) playerMoney += cost * 4;
+            isBusy = false;
+        }
+        else {
+            if (!genericSelection) { isBusy = false; return; }
+            playerMoney -= cost;
+            if (currentMode === 'dice') {
+                let d1 = Math.floor(Math.random() * 6) + 1, d2 = Math.floor(Math.random() * 6) + 1, total = d1 + d2;
+                document.getElementById('d1').innerText = d1; document.getElementById('d2').innerText = d2;
+                let won = (genericSelection === 'over5' && total > 5) || (genericSelection === 'under9' && total < 9) || (genericSelection === 'exact7' && total === 7);
+                let payout = won ? Math.floor(cost * (genericSelection === 'exact7' ? 5 : 1.2)) : 0;
+                playerMoney += payout; document.getElementById('result').innerHTML = won ? `<span style="color:var(--win)">WIN! +$${payout}</span>` : `<span style="color:var(--loss)">Loss. ${total}</span>`;
+            } else if (currentMode === 'coin') {
+                let res = Math.random() > 0.5 ? 'H' : 'T'; document.getElementById('coin-vis').innerText = res === 'H' ? '🌕' : '🌑';
+                if (res === genericSelection) { playerMoney += cost * 2; document.getElementById('result').innerHTML = `<span style="color:var(--win)">WIN! +$${cost*2}</span>`; }
+                else { document.getElementById('result').innerHTML = `<span style="color:var(--loss)">Loss.</span>`; }
+            } else if (currentMode === 'rps') {
+                const vis = document.getElementById('rps-vis'); vis.classList.add('shaking');
+                await new Promise(r => setTimeout(r, 500)); vis.classList.remove('shaking');
+                const house = ['rock','paper','scissors'][Math.floor(Math.random()*3)];
+                vis.innerText = (house === 'rock' ? '🪨' : house === 'paper' ? '📄' : '✂️');
+                if (genericSelection === house) { playerMoney += cost; document.getElementById('result').innerHTML = "DRAW! Returned."; }
+                else if ((genericSelection==='rock'&&house==='scissors')||(genericSelection==='paper'&&house==='rock')||(genericSelection==='scissors'&&house==='paper')) {
+                    playerMoney += cost * 2; document.getElementById('result').innerHTML = `<span style="color:var(--win)">WIN! +$${cost*2}</span>`;
+                } else { document.getElementById('result').innerHTML = `<span style="color:var(--loss)">Loss.</span>`; }
+            }
+            isBusy = false;
+        }
+        updateStats();
+    }
+
+    function cashOutEscape() {
+        clearInterval(escapeInterval);
+        let win = Math.floor(currentWager * currentMult);
+        playerMoney += win;
+        document.getElementById('multiplier-display').style.color = 'var(--win)';
+        document.getElementById('result').innerHTML = `<span style="color:var(--win)">CASHED OUT! +$${win}</span>`;
+        document.getElementById('mainActionBtn').innerText = "START ESCAPE";
+        isBusy = false;
+        updateStats();
+    }
+
+    function handleSecondary() {
+        if (isBusy) return;
+        if(config[currentMode].type === 'lottery') {
+            document.querySelectorAll('.numberBtn').forEach(b => b.classList.remove('drawn', 'match'));
+            selectedNumbers = []; while(selectedNumbers.length < config[currentMode].pick) { let n = Math.floor(Math.random() * config[currentMode].max) + 1; if(!selectedNumbers.includes(n)) selectedNumbers.push(n); }
+            document.querySelectorAll('.numberBtn').forEach(b => b.classList.toggle('selected', selectedNumbers.includes(parseInt(b.innerText))));
+        } else {
+            genericSelection = null; document.querySelectorAll('.choice-btn').forEach(b => b.classList.remove('selected'));
+            if(currentMode === 'race') ['H1','H2','H3','H4'].forEach(h => document.getElementById(h + '-vis').style.left = '0%');
+        }
+    }
+
+    function toggleHelp() { const h = document.getElementById('helpText'); h.classList.toggle('hidden'); h.innerText = (config[currentMode].type === 'lottery') ? "Match all for Jackpot!" : (currentMode === 'escape' ? "Multiplier starts at 0.00x. Cash out before it shorts out!" : "Place your bets!"); }
+    setMode('royal5');
+</script>
+</body>
+</html>
